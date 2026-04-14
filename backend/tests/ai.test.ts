@@ -5,9 +5,9 @@ const { createMessageMock } = vi.hoisted(() => ({
   createMessageMock: vi.fn(),
 }))
 
-vi.mock('@anthropic-ai/sdk', () => ({
-  default: class Anthropic {
-    messages = {
+vi.mock('openai', () => ({
+  default: class OpenAI {
+    responses = {
       create: createMessageMock,
     }
   },
@@ -72,7 +72,7 @@ describe('generateAnalysis', () => {
 
   it('adds guardrails and MA20 insufficiency guidance for 10-19 records', async () => {
     createMessageMock.mockResolvedValue({
-      content: [{ type: 'text', text: '最近 12 筆資料顯示匯率穩步走升。' }],
+      output_text: '最近 12 筆資料顯示匯率穩步走升。',
     })
 
     const result = await generateAnalysis(buildRecords(12), buildQuality(12), 'test-key')
@@ -83,10 +83,11 @@ describe('generateAnalysis', () => {
     expect(createMessageMock).toHaveBeenCalledOnce()
 
     const request = createMessageMock.mock.calls[0]?.[0]
-    expect(request.system).toContain('不得預測')
-    expect(request.messages[0].content).toContain('不可預測')
-    expect(request.messages[0].content).toContain('至少引用 2 個具體數字')
-    expect(request.messages[0].content).toContain('MA20 依據不足')
+    expect(request.model).toBe('gpt-5.4-mini')
+    expect(request.input).toContain('不得預測')
+    expect(request.input).toContain('不可預測')
+    expect(request.input).toContain('至少引用 2 個具體數字')
+    expect(request.input).toContain('MA20 依據不足')
   })
 
   it('fails open when the AI provider throws', async () => {

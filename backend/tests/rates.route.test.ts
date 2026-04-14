@@ -19,6 +19,13 @@ vi.mock('../src/services/ai.js', () => ({
 
 import { buildServer } from '../src/index.js'
 
+function buildHistory(count: number, startRate = 100) {
+  return Array.from({ length: count }, (_, index) => ({
+    date: new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10),
+    rate: startRate + index,
+  }))
+}
+
 describe('GET /api/rates', () => {
   let server: FastifyInstance
 
@@ -46,14 +53,7 @@ describe('GET /api/rates', () => {
 
   it('returns normalized query data, moving averages, and warnings', async () => {
     fetchRatesMock.mockResolvedValue({
-      records: [
-        { date: '2026-04-01', rate: 150.1 },
-        { date: '2026-04-02', rate: 151.1 },
-        { date: '2026-04-03', rate: 152.1 },
-        { date: '2026-04-04', rate: 153.1 },
-        { date: '2026-04-05', rate: 154.1 },
-        { date: '2026-04-06', rate: 155.1 },
-      ],
+      records: buildHistory(6, 150.1),
       diagnostics: {
         dateOrderAnomaly: false,
         invalidRatesExcluded: 1,
@@ -85,6 +85,67 @@ describe('GET /api/rates', () => {
       ]),
     )
     expect(generateAnalysisMock).toHaveBeenCalledOnce()
+  })
+
+  it('computes MA20 on full history before returning the latest 30 records', async () => {
+    fetchRatesMock.mockResolvedValue({
+      records: buildHistory(55, 100),
+      diagnostics: {
+        dateOrderAnomaly: false,
+        invalidRatesExcluded: 0,
+      },
+      excludedCount: 0,
+      source: 'Frankfurter API (ECB)',
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/rates?base=USD&target=JPY&count=30',
+    })
+
+    expect(response.statusCode).toBe(200)
+
+    const payload = response.json()
+    expect(payload.data).toHaveLength(30)
+    expect(payload.data[0].date).toBe('2026-01-26')
+    expect(payload.data[0].ma20).toBe(115.5)
+    expect(payload.data.every((record: { ma20: number | null }) => record.ma20 !== null)).toBe(true)
+    expect(payload.quality.ma20Available).toBe(true)
+    expect(payload.quality.warnings.map((warning: { code: string }) => warning.code)).not.toContain(
+      'MA20_UNAVAILABLE',
+    )
+  })
+
+  it('marks MA20 unavailable only when the fetched history is truly insufficient', async () => {
+    fetchRatesMock.mockResolvedValue({
+      records: buildHistory(12, 200),
+      diagnostics: {
+        dateOrderAnomaly: false,
+        invalidRatesExcluded: 0,
+      },
+      excludedCount: 0,
+      source: 'Frankfurter API (ECB)',
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/rates?base=USD&target=JPY',
+    })
+
+    expect(response.statusCode).toBe(200)
+
+    const payload = response.json()
+    expect(payload.data).toHaveLength(12)
+    expect(payload.data.some((record: { ma5: number | null }) => record.ma5 !== null)).toBe(true)
+    expect(payload.data.every((record: { ma20: number | null }) => record.ma20 === null)).toBe(true)
+    expect(payload.quality.ma5Available).toBe(true)
+    expect(payload.quality.ma20Available).toBe(false)
+    expect(payload.quality.warnings.map((warning: { code: string }) => warning.code)).toContain(
+      'MA20_UNAVAILABLE',
+    )
+    expect(payload.quality.warnings.map((warning: { code: string }) => warning.code)).not.toContain(
+      'MA5_UNAVAILABLE',
+    )
   })
 
   it('rejects unsupported currencies with an explicit TWD message', async () => {

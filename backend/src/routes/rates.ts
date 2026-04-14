@@ -54,25 +54,26 @@ export async function registerRatesRoutes(app: FastifyInstance): Promise<void> {
 
     const requestedAt = new Date().toISOString()
     const fetched = await fetchRates(base, target, count)
-    const rates = fetched.records.map<RateRecord>((record) => ({
+    const history = fetched.records.map<RateRecord>((record) => ({
       date: record.date,
       rate: record.rate,
       ma5: null,
       ma20: null,
     }))
 
-    const values = rates.map((record) => record.rate)
+    const values = history.map((record) => record.rate)
     const ma5 = calculateMA(values, 5)
     const ma20 = calculateMA(values, 20)
-    const enriched = rates.map((record, index) => ({
+    const enrichedHistory = history.map((record, index) => ({
       ...record,
       ma5: ma5[index],
       ma20: ma20[index],
     }))
+    const enriched = enrichedHistory.slice(-count)
 
     const preAiQuality = buildQuality(enriched, fetched.diagnostics, count, fetched.source)
     const extraWarningCodes: WarningCode[] = []
-    const aiResult = await generateAnalysis(enriched, preAiQuality, process.env.ANTHROPIC_API_KEY)
+    const aiResult = await generateAnalysis(enriched, preAiQuality, process.env.OPENAI_API_KEY)
     if (aiResult.warningCode) {
       extraWarningCodes.push(aiResult.warningCode)
     }

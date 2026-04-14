@@ -115,13 +115,11 @@
   color: #8a6d2f;
 }
 
-.pair-quick-input,
 .pair-select-grid,
 .pair-actions {
   margin-top: 1rem;
 }
 
-.pair-quick-input label,
 .pair-select-grid label {
   display: flex;
   flex-direction: column;
@@ -130,11 +128,27 @@
   color: #324059;
 }
 
-.pair-quick-row,
 .pair-actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
+}
+
+.pair-caption {
+  margin: 1rem 0 0;
+  color: #5f6f88;
+  line-height: 1.55;
+}
+
+.pair-notice {
+  margin: 0.75rem 0 0;
+  padding: 0.8rem 0.95rem;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 83, 9, 0.24);
+  background: linear-gradient(135deg, rgba(255, 244, 214, 0.96), rgba(255, 236, 179, 0.92));
+  color: #8a3b00;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .pair-select-grid {
@@ -143,7 +157,6 @@
   gap: 0.9rem;
 }
 
-.pair-panel input,
 .pair-panel select {
   width: 100%;
   min-height: 46px;
@@ -155,8 +168,7 @@
   color: #11213d;
 }
 
-.primary-button,
-.ghost-button {
+.primary-button {
   min-height: 46px;
   border-radius: 999px;
   border: 0;
@@ -173,11 +185,6 @@
 .primary-button:disabled {
   cursor: wait;
   opacity: 0.7;
-}
-
-.ghost-button {
-  background: rgba(18, 39, 72, 0.08);
-  color: #18325d;
 }
 
 .field-message {
@@ -209,6 +216,29 @@
 .chart-shell {
   width: 100%;
   height: 340px;
+}
+
+.chart-current-pair {
+  margin: 0 0 1rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(18, 39, 72, 0.06);
+  color: #294061;
+  line-height: 1.5;
+}
+
+.chart-current-pair strong {
+  margin-left: 0.45rem;
+  color: #122748;
+  font-size: 1rem;
+}
+
+.chart-current-quote {
+  margin-left: 0.7rem;
+  padding-left: 0.7rem;
+  border-left: 1px solid rgba(41, 64, 97, 0.18);
+  color: #4b5f80;
+  font-weight: 600;
 }
 
 .chart-card.is-empty,
@@ -330,8 +360,7 @@
     grid-template-columns: 1fr;
   }
 
-  .pair-actions,
-  .pair-quick-row {
+  .pair-actions {
     flex-direction: column;
     align-items: stretch;
   }

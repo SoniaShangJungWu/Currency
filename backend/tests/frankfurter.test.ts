@@ -22,7 +22,7 @@ describe('frankfurter service', () => {
     delete process.env.REQUEST_TIMEOUT_MS
   })
 
-  it('sorts rates, excludes invalid values, and returns the latest requested count', async () => {
+  it('sorts rates, excludes invalid values, and preserves the full validated history', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse([
         { date: '2026-04-01', base: 'USD', quote: 'JPY', rate: 147.2 },
@@ -43,11 +43,9 @@ describe('frankfurter service', () => {
     const { fetchRates } = await import('../src/services/frankfurter.js')
     const result = await fetchRates('USD', 'JPY', 3)
 
-    expect(result.records).toEqual([
-      { date: '2026-04-09', rate: 150.5 },
-      { date: '2026-04-10', rate: 151.2 },
-      { date: '2026-04-11', rate: 151.5 },
-    ])
+    expect(result.records).toHaveLength(10)
+    expect(result.records[0]).toEqual({ date: '2026-04-01', rate: 147.2 })
+    expect(result.records.at(-1)).toEqual({ date: '2026-04-11', rate: 151.5 })
     expect(result.diagnostics).toEqual({
       dateOrderAnomaly: true,
       invalidRatesExcluded: 1,
@@ -59,6 +57,32 @@ describe('frankfurter service', () => {
     expect(requestedUrl.searchParams.get('base')).toBe('USD')
     expect(requestedUrl.searchParams.get('quotes')).toBe('JPY')
     expect(requestedUrl.searchParams.get('providers')).toBe('ECB')
+  })
+
+  it('expands the history window when the initial fetch is too short for MA20 preparation', async () => {
+    const buildPayload = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        date: new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10),
+        base: 'USD',
+        quote: 'JPY',
+        rate: 100 + index,
+      }))
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(buildPayload(40)))
+      .mockResolvedValueOnce(jsonResponse(buildPayload(55)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { fetchRates } = await import('../src/services/frankfurter.js')
+    const result = await fetchRates('USD', 'JPY', 30)
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.records).toHaveLength(55)
+
+    const firstUrl = new URL(String(fetchMock.mock.calls[0]?.[0]))
+    const secondUrl = new URL(String(fetchMock.mock.calls[1]?.[0]))
+    expect(firstUrl.searchParams.get('from')).not.toBe(secondUrl.searchParams.get('from'))
   })
 
   it('raises a data quality error when invalid rates reach the rejection threshold', async () => {

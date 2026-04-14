@@ -18,6 +18,24 @@ const severityClassByCode = {
   AI_NOT_CONFIGURED: 'warning-item is-muted',
 } as const
 
+function formatRequestedAtInTaipei(requestedAt: string): string {
+  const parsed = new Date(requestedAt)
+  if (Number.isNaN(parsed.getTime())) {
+    return requestedAt
+  }
+
+  return new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(parsed)
+}
+
 export function DataQualityCard({ quality, requestedAt, base, target }: DataQualityCardProps) {
   return (
     <section className="quality-card">
@@ -52,8 +70,8 @@ export function DataQualityCard({ quality, requestedAt, base, target }: DataQual
           </strong>
         </div>
         <div>
-          <span>查詢時間</span>
-          <strong>{requestedAt}</strong>
+          <span>查詢時間（台灣）</span>
+          <strong>{formatRequestedAtInTaipei(requestedAt)}</strong>
         </div>
         <div>
           <span>Gap 標記</span>

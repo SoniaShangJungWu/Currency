@@ -9,7 +9,7 @@
 - Node.js 18 以上
 - npm 9 以上
 - 可連線外部網路，用於存取 Frankfurter API
-- 若要啟用 AI 分析：有效的 `ANTHROPIC_API_KEY`
+- 若要啟用 AI 分析：有效的 `OPENAI_API_KEY`
 
 > AI 分析為選配功能。若未設定 API Key，系統仍可正常使用匯率查詢、MA 與資料品質檢查，但前端會顯示「AI 未設定」。
 
@@ -62,7 +62,8 @@ cp backend/.env.example backend/.env
 PORT=3001
 FRANKFURTER_BASE_URL=https://api.frankfurter.app
 REQUEST_TIMEOUT_MS=10000
-ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-5.4-mini
 ```
 
 欄位說明：
@@ -70,7 +71,8 @@ ANTHROPIC_API_KEY=
 - `PORT`: backend 啟動埠號，預設 `3001`
 - `FRANKFURTER_BASE_URL`: 匯率資料來源
 - `REQUEST_TIMEOUT_MS`: 對上游 API 的 timeout 設定
-- `ANTHROPIC_API_KEY`: 選填；若留空，系統仍可用，但 AI 面板會顯示 `AI 未設定`
+- `OPENAI_API_KEY`: 選填；若留空，系統仍可用，但 AI 面板會顯示 `AI 未設定`
+- `OPENAI_MODEL`: 選填；預設為 `gpt-5.4-mini`
 
 ---
 
@@ -111,7 +113,7 @@ npm run dev
 1. 前端頁面可正常開啟。
 2. 能查詢如 `USD/JPY`、`EUR/GBP` 等支援幣別對。
 3. 畫面可顯示匯率折線、MA5、MA20 與資料品質卡。
-4. 若未設定 `ANTHROPIC_API_KEY`，畫面應顯示 `AI 未設定`。
+4. 若未設定 `OPENAI_API_KEY`，畫面應顯示 `AI 未設定`。
 5. 若查詢 `TWD` 或其他 Frankfurter/ECB 不支援幣別，畫面應顯示醒目錯誤提示。
 
 ---
@@ -122,7 +124,7 @@ npm run dev
 
 可能原因：
 
-- 尚未設定 `ANTHROPIC_API_KEY`
+- 尚未設定 `OPENAI_API_KEY`
 - 資料筆數不足，系統判定 `AI 分析依據不足`
 - AI 服務暫時不可用
 

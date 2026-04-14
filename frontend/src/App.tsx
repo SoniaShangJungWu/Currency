@@ -99,7 +99,11 @@ function App() {
                 </div>
               }
             >
-              <RateChart data={deferredData} />
+              <RateChart
+                data={deferredData}
+                base={ratesState.data?.query.base}
+                target={ratesState.data?.query.target}
+              />
             </Suspense>
           )}
         </section>

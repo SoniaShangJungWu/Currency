@@ -3,7 +3,7 @@
 ## 前置需求
 - Node.js >= 18
 - npm >= 9
-- Claude API Key（`ANTHROPIC_API_KEY`，選填）
+- OpenAI API Key（`OPENAI_API_KEY`，選填）
 
 > 如需完整逐步安裝教學，請參考 `installation.md`。
 
@@ -26,7 +26,8 @@ cd frontend && npm install && cd ..
 # backend/.env
 cp backend/.env.example backend/.env
 # 選填：
-# ANTHROPIC_API_KEY=sk-ant-...
+# OPENAI_API_KEY=sk-proj-...
+# OPENAI_MODEL=gpt-5.4-mini
 # PORT=3001
 # FRANKFURTER_BASE_URL=https://api.frankfurter.app
 ```

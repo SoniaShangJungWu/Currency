@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   CartesianGrid,
   Legend,
@@ -12,9 +13,24 @@ import type { RateRecord } from '../types'
 
 interface RateChartProps {
   data: RateRecord[]
+  base?: string
+  target?: string
 }
 
-export function RateChart({ data }: RateChartProps) {
+function formatHoveredRate(rate: number): string {
+  return Number(rate.toFixed(6)).toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 6,
+  })
+}
+
+export function RateChart({ data, base, target }: RateChartProps) {
+  const [hoveredRate, setHoveredRate] = useState<number | null>(null)
+
+  useEffect(() => {
+    setHoveredRate(null)
+  }, [base, target, data])
+
   if (data.length === 0) {
     return (
       <section className="chart-card is-empty">
@@ -33,9 +49,37 @@ export function RateChart({ data }: RateChartProps) {
         <span className="eyebrow">Trend view</span>
         <h2>匯率走勢</h2>
       </div>
+      {base && target ? (
+        <p className="chart-current-pair">
+          目前圖表顯示：
+          <strong>
+            {base} / {target}
+          </strong>
+          {hoveredRate !== null ? (
+            <span className="chart-current-quote">
+              1 {base} = {formatHoveredRate(hoveredRate)} {target}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       <div className="chart-shell">
         <ResponsiveContainer width="100%" height={340}>
-          <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <LineChart
+            data={data}
+            margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
+            onMouseMove={(state) => {
+              const index =
+                typeof state.activeTooltipIndex === 'string'
+                  ? Number.parseInt(state.activeTooltipIndex, 10)
+                  : Number.NaN
+              const nextRate =
+                state.isTooltipActive && Number.isInteger(index) ? data[index]?.rate ?? null : null
+              setHoveredRate(nextRate)
+            }}
+            onMouseLeave={() => {
+              setHoveredRate(null)
+            }}
+          >
             <CartesianGrid stroke="rgba(82, 86, 102, 0.18)" strokeDasharray="3 3" />
             <XAxis dataKey="date" tick={{ fill: '#8d95ad', fontSize: 12 }} />
             <YAxis tick={{ fill: '#8d95ad', fontSize: 12 }} domain={['auto', 'auto']} />

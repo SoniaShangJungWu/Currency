@@ -9,9 +9,9 @@ function createWarning(code: WarningCode, details?: Record<string, number>): War
         message: `實際取得 ${details?.recordCount ?? 0} 筆資料，少於請求的 ${details?.requestedCount ?? 30} 筆。`,
       }
     case 'MA5_UNAVAILABLE':
-      return { code, message: '資料不足 5 筆，MA5 無法計算。' }
+      return { code, message: '歷史資料不足，回傳區間內沒有可用的 MA5。' }
     case 'MA20_UNAVAILABLE':
-      return { code, message: '資料不足 20 筆，MA20 無法計算。' }
+      return { code, message: '歷史資料不足，回傳區間內沒有可用的 MA20。' }
     case 'DATE_ORDER_ANOMALY':
       return { code, message: '資料來源回傳順序異常，系統已自動修正排序。' }
     case 'DATE_GAP_DETECTED':
@@ -42,16 +42,18 @@ export function buildQuality(
   extraCodes: WarningCode[] = [],
 ): DataQuality {
   const warnings: Warning[] = []
+  const ma5Available = records.some((record) => record.ma5 !== null)
+  const ma20Available = records.some((record) => record.ma20 !== null)
 
   if (records.length < requestedCount) {
     warnings.push(createWarning('INSUFFICIENT_DATA', { recordCount: records.length, requestedCount }))
   }
 
-  if (records.length < 5) {
+  if (!ma5Available) {
     warnings.push(createWarning('MA5_UNAVAILABLE'))
   }
 
-  if (records.length < 20) {
+  if (!ma20Available) {
     warnings.push(createWarning('MA20_UNAVAILABLE'))
   }
 
@@ -86,8 +88,8 @@ export function buildQuality(
       to: records.at(-1)?.date ?? '',
     },
     gapDates,
-    ma5Available: records.length >= 5,
-    ma20Available: records.length >= 20,
+    ma5Available,
+    ma20Available,
     source,
     warnings,
   }

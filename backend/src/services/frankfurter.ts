@@ -19,6 +19,10 @@ const SOURCE = 'Frankfurter API (ECB)'
 const PROVIDER = 'ECB'
 const DAY_IN_MS = 86_400_000
 const CURRENCY_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const LONGEST_MA_WINDOW = 20
+const MIN_HISTORY_DAYS_BACK = 60
+const MAX_HISTORY_DAYS_BACK = 365
+const HISTORY_BUFFER_DAYS = 30
 
 let currenciesCache:
   | {
@@ -55,6 +59,12 @@ function getDateWindow(daysBack: number): { from: string; to: string } {
     from: toIsoDate(start),
     to: toIsoDate(end),
   }
+}
+
+function getHistoryDaysBack(displayCount: number): number {
+  const requiredTradingDays = displayCount + LONGEST_MA_WINDOW - 1
+  const estimatedCalendarDays = Math.ceil((requiredTradingDays * 7) / 5)
+  return Math.max(MIN_HISTORY_DAYS_BACK, estimatedCalendarDays + HISTORY_BUFFER_DAYS)
 }
 
 async function fetchJson<T>(url: URL): Promise<T> {
@@ -170,8 +180,8 @@ function validateAndSortRates(records: FrankfurterRate[]): FetcherResult {
   }
 }
 
-export async function fetchRates(base: string, target: string, count: number): Promise<FetcherResult> {
-  const { from, to } = getDateWindow(60)
+async function fetchRatesForWindow(base: string, target: string, daysBack: number): Promise<FetcherResult> {
+  const { from, to } = getDateWindow(daysBack)
   const url = createApiUrl('/rates')
   url.searchParams.set('base', base)
   url.searchParams.set('quotes', target)
@@ -180,10 +190,21 @@ export async function fetchRates(base: string, target: string, count: number): P
   url.searchParams.set('providers', PROVIDER)
 
   const payload = await fetchJson<FrankfurterRate[]>(url)
-  const result = validateAndSortRates(payload)
+  return validateAndSortRates(payload)
+}
 
-  return {
-    ...result,
-    records: result.records.slice(-count),
+export async function fetchRates(base: string, target: string, count: number): Promise<FetcherResult> {
+  const minimumHistoryCount = count + LONGEST_MA_WINDOW - 1
+  const primary = await fetchRatesForWindow(base, target, getHistoryDaysBack(count))
+
+  if (primary.records.length >= minimumHistoryCount) {
+    return primary
+  }
+
+  try {
+    const expanded = await fetchRatesForWindow(base, target, MAX_HISTORY_DAYS_BACK)
+    return expanded.records.length > primary.records.length ? expanded : primary
+  } catch {
+    return primary
   }
 }
