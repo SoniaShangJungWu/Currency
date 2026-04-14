@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { fetchCurrencies } from '../services/frankfurter'
+import { fetchCurrencies } from '../services/frankfurter.js'
 
 export async function registerCurrenciesRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/currencies', async (_request, reply) => {

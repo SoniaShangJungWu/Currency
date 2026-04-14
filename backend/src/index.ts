@@ -2,9 +2,9 @@ import cors from '@fastify/cors'
 import dotenv from 'dotenv'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { pathToFileURL } from 'node:url'
-import { AppError } from './errors'
-import { registerCurrenciesRoutes } from './routes/currencies'
-import { registerRatesRoutes } from './routes/rates'
+import { AppError } from './errors.js'
+import { registerCurrenciesRoutes } from './routes/currencies.js'
+import { registerRatesRoutes } from './routes/rates.js'
 
 dotenv.config()
 

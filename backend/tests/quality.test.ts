@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RateRecord } from '../../shared/types'
-import { buildQuality } from '../src/services/quality'
+import type { RateRecord } from '../../shared/types/index.js'
+import { buildQuality } from '../src/services/quality.js'
 
 const sampleRecords = [
   { date: '2026-01-01', rate: 1, ma5: null, ma20: null },
@@ -39,4 +39,4 @@ describe('buildQuality', () => {
     expect(quality.warnings.map((warning) => warning.code)).toContain('INVALID_RATES_EXCLUDED')
     expect(quality.gapDates).toEqual(['2026-01-12'])
   })
-}
+})

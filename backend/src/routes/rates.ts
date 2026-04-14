@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify'
-import type { RateRecord, WarningCode } from '../../../shared/types'
-import { UnsupportedCurrencyError, ValidationError } from '../errors'
-import { generateAnalysis } from '../services/ai'
-import { fetchCurrencies, fetchRates } from '../services/frankfurter'
-import { calculateMA } from '../services/ma'
-import { buildQuality } from '../services/quality'
+import type { RateRecord, WarningCode } from '../../../shared/types/index.js'
+import { UnsupportedCurrencyError, ValidationError } from '../errors.js'
+import { generateAnalysis } from '../services/ai.js'
+import { fetchCurrencies, fetchRates } from '../services/frankfurter.js'
+import { calculateMA } from '../services/ma.js'
+import { buildQuality } from '../services/quality.js'
 
 function normalizeCurrency(input: unknown): string {
   return typeof input === 'string' ? input.trim().toUpperCase() : ''

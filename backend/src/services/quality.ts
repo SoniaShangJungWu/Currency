@@ -1,5 +1,5 @@
-import type { DataQuality, RateRecord, Warning, WarningCode } from '../../../shared/types'
-import type { FetcherDiagnostics } from '../types/fetcher'
+import type { DataQuality, RateRecord, Warning, WarningCode } from '../../../shared/types/index.js'
+import type { FetcherDiagnostics } from '../types/fetcher.js'
 
 function createWarning(code: WarningCode, details?: Record<string, number>): Warning {
   switch (code) {

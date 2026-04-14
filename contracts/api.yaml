@@ -4,17 +4,17 @@ info:
   version: "1.0.0"
   description: |
     Full-stack 匯率查詢系統後端 API。
-    資料來源：Frankfurter API（歐洲央行 ECB）。
-    支援幣別：ECB 公告之約 33 種貨幣（不含 TWD）。
+    資料來源：Frankfurter API v2，固定使用 ECB provider。
+    支援幣別以 ECB 可用清單為準，不含 TWD。
 
 servers:
-  - url: http://localhost:3001/api
+  - url: http://localhost:3001
     description: Local Development
 
 paths:
-  /currencies:
+  /api/currencies:
     get:
-      summary: 取得支援的幣別清單
+      summary: 取得支援幣別清單
       operationId: getCurrencies
       responses:
         "200":
@@ -24,37 +24,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/CurrencyListResponse"
         "502":
-          description: 上游 API 不可用
+          description: 上游 API 不可用且沒有快取可退回
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /rates:
+  /api/rates:
     get:
-      summary: 取得匯率歷史資料（最近 30 筆）
+      summary: 取得最近匯率資料
       operationId: getRates
       parameters:
         - name: base
           in: query
           required: true
-          description: 基底貨幣代碼（e.g. USD）
           schema:
             type: string
-            pattern: "^[A-Z]{2,4}$"
-            example: "USD"
+            pattern: "^[A-Z]{3}$"
+            example: USD
         - name: target
           in: query
           required: true
-          description: 目標貨幣代碼（e.g. JPY）
           schema:
             type: string
-            pattern: "^[A-Z]{2,4}$"
-            example: "JPY"
+            pattern: "^[A-Z]{3}$"
+            example: JPY
         - name: count
           in: query
           required: false
-          description: 筆數（預設 30，最大 30）
+          description: API 保留參數，預設 30，最大 30
           schema:
             type: integer
             minimum: 1
@@ -68,24 +66,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/RateQueryResponse"
         "400":
-          description: 請求參數錯誤
+          description: 參數錯誤或不支援幣別
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                unsupportedCurrency:
-                  summary: 不支援的幣別
-                  value:
-                    error: "UNSUPPORTED_CURRENCY"
-                    message: "幣別 TWD 不在支援清單內。請使用 /api/currencies 查看支援的幣別。"
-                sameCurrency:
-                  summary: base 等於 target
-                  value:
-                    error: "INVALID_PAIR"
-                    message: "基底與目標幣別不可相同。"
+        "422":
+          description: 資料品質不足
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "502":
-          description: 上游 Frankfurter API 錯誤
+          description: 上游 API 連線失敗
           content:
             application/json:
               schema:
@@ -93,46 +86,31 @@ paths:
 
 components:
   schemas:
+    SupportedCurrency:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          example: USD
+        name:
+          type: string
+          example: United States Dollar
+
     CurrencyListResponse:
       type: object
-      required: [currencies]
+      required: [currencies, fetchedAt, stale]
       properties:
         currencies:
-          type: object
-          description: "幣別代碼 → 幣別名稱"
-          additionalProperties:
-            type: string
-          example:
-            USD: "United States Dollar"
-            EUR: "Euro"
-            JPY: "Japanese Yen"
-            GBP: "British Pound"
-
-    RateRecord:
-      type: object
-      required: [date, rate]
-      properties:
-        date:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportedCurrency"
+        fetchedAt:
           type: string
-          format: date
-          example: "2026-04-10"
-        rate:
-          type: number
-          format: double
-          description: 匯率值（target/base）
-          example: 151.234567
-        ma5:
-          type: number
-          format: double
-          nullable: true
-          description: "MA5（前 5 筆平均）；不足時為 null"
-          example: 150.980000
-        ma20:
-          type: number
-          format: double
-          nullable: true
-          description: "MA20（前 20 筆平均）；不足時為 null"
-          example: 149.500000
+          format: date-time
+        stale:
+          type: boolean
+          description: true 代表目前回傳的是快取幣別清單
 
     Warning:
       type: object
@@ -144,25 +122,50 @@ components:
             - INSUFFICIENT_DATA
             - MA5_UNAVAILABLE
             - MA20_UNAVAILABLE
+            - DATE_ORDER_ANOMALY
             - DATE_GAP_DETECTED
-            - UNSUPPORTED_CURRENCY
+            - INVALID_RATES_EXCLUDED
             - AI_BASIS_INSUFFICIENT
-            - SOURCE_DEFINITION_UNCLEAR
+            - AI_NOT_CONFIGURED
         message:
           type: string
-          description: 繁體中文說明
-          example: "資料筆數（15 筆）不足 30 筆，部分指標可能不準確。"
+
+    RateRecord:
+      type: object
+      required: [date, rate, ma5, ma20]
+      properties:
+        date:
+          type: string
+          format: date
+        rate:
+          type: number
+          format: double
+          description: "1 {base} = rate {target}"
+        ma5:
+          type:
+            - number
+            - "null"
+        ma20:
+          type:
+            - number
+            - "null"
 
     DataQuality:
       type: object
-      required: [recordCount, requestedCount, dateRange, ma5Available, ma20Available, source, warnings]
+      required:
+        - recordCount
+        - requestedCount
+        - dateRange
+        - gapDates
+        - ma5Available
+        - ma20Available
+        - source
+        - warnings
       properties:
         recordCount:
           type: integer
-          example: 30
         requestedCount:
           type: integer
-          example: 30
         dateRange:
           type: object
           required: [from, to]
@@ -170,25 +173,21 @@ components:
             from:
               type: string
               format: date
-              example: "2026-02-28"
             to:
               type: string
               format: date
-              example: "2026-04-10"
         gapDates:
           type: array
           items:
             type: string
             format: date
-          description: 偵測到的異常日期缺漏
-          example: []
         ma5Available:
           type: boolean
         ma20Available:
           type: boolean
         source:
           type: string
-          example: "Frankfurter API (ECB)"
+          example: Frankfurter API (ECB)
         warnings:
           type: array
           items:
@@ -196,35 +195,31 @@ components:
 
     RateQueryResponse:
       type: object
-      required: [query, data, quality]
+      required: [query, data, quality, analysis]
       properties:
         query:
           type: object
-          required: [base, target, requestedAt]
+          required: [base, target, count, requestedAt]
           properties:
             base:
               type: string
-              example: "USD"
             target:
               type: string
-              example: "JPY"
+            count:
+              type: integer
             requestedAt:
               type: string
               format: date-time
-              description: 查詢時間（UTC）
-              example: "2026-04-14T03:00:00Z"
         data:
           type: array
           items:
             $ref: "#/components/schemas/RateRecord"
-          description: 依日期升序排列，最多 30 筆
         quality:
           $ref: "#/components/schemas/DataQuality"
         analysis:
-          type: string
-          nullable: true
-          description: "Claude AI 生成的繁體中文分析；資料不足時為 null"
-          example: "根據最近 30 個交易日資料（2026-02-28 至 2026-04-10）..."
+          type:
+            - string
+            - "null"
 
     ErrorResponse:
       type: object
@@ -232,7 +227,12 @@ components:
       properties:
         error:
           type: string
-          example: "UNSUPPORTED_CURRENCY"
+          enum:
+            - VALIDATION_ERROR
+            - UNSUPPORTED_CURRENCY
+            - DATA_QUALITY_ERROR
+            - CONNECTION_ERROR
         message:
           type: string
-          example: "幣別 TWD 不在支援清單內。"
+        details:
+          description: 附加錯誤資訊

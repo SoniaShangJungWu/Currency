@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import type { DataQuality, RateRecord, WarningCode } from '../../../shared/types'
+import type { DataQuality, RateRecord, WarningCode } from '../../../shared/types/index.js'
 
 interface AnalysisResult {
   analysis: string | null
@@ -45,8 +45,9 @@ export async function generateAnalysis(
       messages: [{ role: 'user', content: buildPrompt(records, quality) }],
     })
 
+    type TextContentBlock = Extract<(typeof response.content)[number], { type: 'text' }>
     const text = response.content
-      .filter((item): item is { type: 'text'; text: string } => item.type === 'text')
+      .filter((item): item is TextContentBlock => item.type === 'text')
       .map((item) => item.text.trim())
       .filter(Boolean)
       .join('\n')

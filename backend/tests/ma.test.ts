@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateMA } from '../src/services/ma'
+import { calculateMA } from '../src/services/ma.js'
 
 describe('calculateMA', () => {
   it('returns null prefix until enough records exist', () => {

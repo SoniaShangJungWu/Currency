@@ -1,6 +1,6 @@
-import type { SupportedCurrenciesResult } from '../../../shared/types'
-import { ConnectionError, DataQualityError } from '../errors'
-import type { FetcherResult, FetchedRatePoint } from '../types/fetcher'
+import type { SupportedCurrenciesResult } from '../../../shared/types/index.js'
+import { ConnectionError, DataQualityError } from '../errors.js'
+import type { FetcherResult, FetchedRatePoint } from '../types/fetcher.js'
 
 interface FrankfurterRate {
   date: string
@@ -30,6 +30,11 @@ let currenciesCache:
 
 function getBaseUrl(): string {
   return process.env.FRANKFURTER_BASE_URL?.trim() || DEFAULT_BASE_URL
+}
+
+function createApiUrl(pathname: string): URL {
+  const normalizedBase = `${getBaseUrl().replace(/\/+$/, '')}/`
+  return new URL(pathname.replace(/^\/+/, ''), normalizedBase)
 }
 
 function getTimeoutMs(): number {
@@ -95,7 +100,7 @@ export async function fetchCurrencies(forceRefresh = false): Promise<SupportedCu
     }
   }
 
-  const url = new URL('/currencies', getBaseUrl())
+  const url = createApiUrl('/currencies')
   url.searchParams.set('providers', PROVIDER)
 
   try {
@@ -167,7 +172,7 @@ function validateAndSortRates(records: FrankfurterRate[]): FetcherResult {
 
 export async function fetchRates(base: string, target: string, count: number): Promise<FetcherResult> {
   const { from, to } = getDateWindow(60)
-  const url = new URL('/rates', getBaseUrl())
+  const url = createApiUrl('/rates')
   url.searchParams.set('base', base)
   url.searchParams.set('quotes', target)
   url.searchParams.set('from', from)

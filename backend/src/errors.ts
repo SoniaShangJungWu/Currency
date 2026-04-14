@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '../../shared/types'
+import type { ApiErrorCode } from '../../shared/types/index.js'
 
 export class AppError extends Error {
   readonly code: ApiErrorCode
