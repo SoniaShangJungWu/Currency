@@ -1,0 +1,15 @@
+{
+  "name": "currency",
+  "version": "1.0.0",
+  "description": "Currency viewer monorepo",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "test:backend": "npm run test --prefix backend"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

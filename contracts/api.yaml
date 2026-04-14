@@ -1,0 +1,238 @@
+openapi: "3.1.0"
+info:
+  title: 匯率查詢 API
+  version: "1.0.0"
+  description: |
+    Full-stack 匯率查詢系統後端 API。
+    資料來源：Frankfurter API（歐洲央行 ECB）。
+    支援幣別：ECB 公告之約 33 種貨幣（不含 TWD）。
+
+servers:
+  - url: http://localhost:3001/api
+    description: Local Development
+
+paths:
+  /currencies:
+    get:
+      summary: 取得支援的幣別清單
+      operationId: getCurrencies
+      responses:
+        "200":
+          description: 支援幣別列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrencyListResponse"
+        "502":
+          description: 上游 API 不可用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /rates:
+    get:
+      summary: 取得匯率歷史資料（最近 30 筆）
+      operationId: getRates
+      parameters:
+        - name: base
+          in: query
+          required: true
+          description: 基底貨幣代碼（e.g. USD）
+          schema:
+            type: string
+            pattern: "^[A-Z]{2,4}$"
+            example: "USD"
+        - name: target
+          in: query
+          required: true
+          description: 目標貨幣代碼（e.g. JPY）
+          schema:
+            type: string
+            pattern: "^[A-Z]{2,4}$"
+            example: "JPY"
+        - name: count
+          in: query
+          required: false
+          description: 筆數（預設 30，最大 30）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 30
+      responses:
+        "200":
+          description: 匯率查詢結果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateQueryResponse"
+        "400":
+          description: 請求參數錯誤
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                unsupportedCurrency:
+                  summary: 不支援的幣別
+                  value:
+                    error: "UNSUPPORTED_CURRENCY"
+                    message: "幣別 TWD 不在支援清單內。請使用 /api/currencies 查看支援的幣別。"
+                sameCurrency:
+                  summary: base 等於 target
+                  value:
+                    error: "INVALID_PAIR"
+                    message: "基底與目標幣別不可相同。"
+        "502":
+          description: 上游 Frankfurter API 錯誤
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    CurrencyListResponse:
+      type: object
+      required: [currencies]
+      properties:
+        currencies:
+          type: object
+          description: "幣別代碼 → 幣別名稱"
+          additionalProperties:
+            type: string
+          example:
+            USD: "United States Dollar"
+            EUR: "Euro"
+            JPY: "Japanese Yen"
+            GBP: "British Pound"
+
+    RateRecord:
+      type: object
+      required: [date, rate]
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2026-04-10"
+        rate:
+          type: number
+          format: double
+          description: 匯率值（target/base）
+          example: 151.234567
+        ma5:
+          type: number
+          format: double
+          nullable: true
+          description: "MA5（前 5 筆平均）；不足時為 null"
+          example: 150.980000
+        ma20:
+          type: number
+          format: double
+          nullable: true
+          description: "MA20（前 20 筆平均）；不足時為 null"
+          example: 149.500000
+
+    Warning:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - INSUFFICIENT_DATA
+            - MA5_UNAVAILABLE
+            - MA20_UNAVAILABLE
+            - DATE_GAP_DETECTED
+            - UNSUPPORTED_CURRENCY
+            - AI_BASIS_INSUFFICIENT
+            - SOURCE_DEFINITION_UNCLEAR
+        message:
+          type: string
+          description: 繁體中文說明
+          example: "資料筆數（15 筆）不足 30 筆，部分指標可能不準確。"
+
+    DataQuality:
+      type: object
+      required: [recordCount, requestedCount, dateRange, ma5Available, ma20Available, source, warnings]
+      properties:
+        recordCount:
+          type: integer
+          example: 30
+        requestedCount:
+          type: integer
+          example: 30
+        dateRange:
+          type: object
+          required: [from, to]
+          properties:
+            from:
+              type: string
+              format: date
+              example: "2026-02-28"
+            to:
+              type: string
+              format: date
+              example: "2026-04-10"
+        gapDates:
+          type: array
+          items:
+            type: string
+            format: date
+          description: 偵測到的異常日期缺漏
+          example: []
+        ma5Available:
+          type: boolean
+        ma20Available:
+          type: boolean
+        source:
+          type: string
+          example: "Frankfurter API (ECB)"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Warning"
+
+    RateQueryResponse:
+      type: object
+      required: [query, data, quality]
+      properties:
+        query:
+          type: object
+          required: [base, target, requestedAt]
+          properties:
+            base:
+              type: string
+              example: "USD"
+            target:
+              type: string
+              example: "JPY"
+            requestedAt:
+              type: string
+              format: date-time
+              description: 查詢時間（UTC）
+              example: "2026-04-14T03:00:00Z"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateRecord"
+          description: 依日期升序排列，最多 30 筆
+        quality:
+          $ref: "#/components/schemas/DataQuality"
+        analysis:
+          type: string
+          nullable: true
+          description: "Claude AI 生成的繁體中文分析；資料不足時為 null"
+          example: "根據最近 30 個交易日資料（2026-02-28 至 2026-04-10）..."
+
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: "UNSUPPORTED_CURRENCY"
+        message:
+          type: string
+          example: "幣別 TWD 不在支援清單內。"

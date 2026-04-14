@@ -1,0 +1,184 @@
+import type { SupportedCurrenciesResult } from '../../../shared/types'
+import { ConnectionError, DataQualityError } from '../errors'
+import type { FetcherResult, FetchedRatePoint } from '../types/fetcher'
+
+interface FrankfurterRate {
+  date: string
+  base: string
+  quote: string
+  rate: number
+}
+
+interface FrankfurterCurrency {
+  iso_code: string
+  name: string
+}
+
+const DEFAULT_BASE_URL = 'https://api.frankfurter.dev/v2'
+const SOURCE = 'Frankfurter API (ECB)'
+const PROVIDER = 'ECB'
+const DAY_IN_MS = 86_400_000
+const CURRENCY_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+
+let currenciesCache:
+  | {
+      currencies: SupportedCurrenciesResult['currencies']
+      fetchedAt: string
+      fetchedAtMs: number
+    }
+  | null = null
+
+function getBaseUrl(): string {
+  return process.env.FRANKFURTER_BASE_URL?.trim() || DEFAULT_BASE_URL
+}
+
+function getTimeoutMs(): number {
+  const parsed = Number(process.env.REQUEST_TIMEOUT_MS)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 10_000
+}
+
+function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+function getDateWindow(daysBack: number): { from: string; to: string } {
+  const now = new Date()
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const start = new Date(end.getTime() - daysBack * DAY_IN_MS)
+
+  return {
+    from: toIsoDate(start),
+    to: toIsoDate(end),
+  }
+}
+
+async function fetchJson<T>(url: URL): Promise<T> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), getTimeoutMs())
+
+  try {
+    const response = await fetch(url, { signal: controller.signal })
+
+    if (!response.ok) {
+      throw new ConnectionError('無法連線至資料來源（Frankfurter API），請稍後再試。', {
+        status: response.status,
+        url: url.toString(),
+      })
+    }
+
+    return (await response.json()) as T
+  } catch (error) {
+    if (error instanceof ConnectionError) {
+      throw error
+    }
+
+    throw new ConnectionError('無法連線至資料來源（Frankfurter API），請稍後再試。', {
+      cause: error instanceof Error ? error.message : String(error),
+      url: url.toString(),
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export async function fetchCurrencies(forceRefresh = false): Promise<SupportedCurrenciesResult> {
+  const now = Date.now()
+  if (
+    !forceRefresh &&
+    currenciesCache &&
+    now - currenciesCache.fetchedAtMs < CURRENCY_CACHE_TTL_MS
+  ) {
+    return {
+      currencies: currenciesCache.currencies,
+      fetchedAt: currenciesCache.fetchedAt,
+      stale: false,
+    }
+  }
+
+  const url = new URL('/currencies', getBaseUrl())
+  url.searchParams.set('providers', PROVIDER)
+
+  try {
+    const payload = await fetchJson<FrankfurterCurrency[]>(url)
+    const currencies = payload
+      .map((item) => ({ code: item.iso_code, name: item.name }))
+      .sort((left, right) => left.code.localeCompare(right.code))
+    const fetchedAt = new Date().toISOString()
+
+    currenciesCache = {
+      currencies,
+      fetchedAt,
+      fetchedAtMs: now,
+    }
+
+    return {
+      currencies,
+      fetchedAt,
+      stale: false,
+    }
+  } catch (error) {
+    if (currenciesCache) {
+      return {
+        currencies: currenciesCache.currencies,
+        fetchedAt: currenciesCache.fetchedAt,
+        stale: true,
+      }
+    }
+    throw error
+  }
+}
+
+function validateAndSortRates(records: FrankfurterRate[]): FetcherResult {
+  const originalDates = records.map((record) => record.date)
+  const sorted = [...records].sort((left, right) => left.date.localeCompare(right.date))
+  const sortedDates = sorted.map((record) => record.date)
+
+  let invalidRatesExcluded = 0
+  const validRecords: FetchedRatePoint[] = []
+  for (const record of sorted) {
+    if (Number.isFinite(record.rate) && record.rate > 0) {
+      validRecords.push({ date: record.date, rate: Number(record.rate.toFixed(6)) })
+    } else {
+      invalidRatesExcluded += 1
+    }
+  }
+
+  if (records.length > 0 && invalidRatesExcluded / records.length >= 0.1) {
+    throw new DataQualityError('資料品質不足，無法產生可信結果。', {
+      invalidRatesExcluded,
+      total: records.length,
+    })
+  }
+
+  if (validRecords.length === 0) {
+    throw new DataQualityError('查無可用匯率資料。')
+  }
+
+  return {
+    records: validRecords,
+    diagnostics: {
+      dateOrderAnomaly: originalDates.join('|') !== sortedDates.join('|'),
+      invalidRatesExcluded,
+    },
+    excludedCount: invalidRatesExcluded,
+    source: SOURCE,
+  }
+}
+
+export async function fetchRates(base: string, target: string, count: number): Promise<FetcherResult> {
+  const { from, to } = getDateWindow(60)
+  const url = new URL('/rates', getBaseUrl())
+  url.searchParams.set('base', base)
+  url.searchParams.set('quotes', target)
+  url.searchParams.set('from', from)
+  url.searchParams.set('to', to)
+  url.searchParams.set('providers', PROVIDER)
+
+  const payload = await fetchJson<FrankfurterRate[]>(url)
+  const result = validateAndSortRates(payload)
+
+  return {
+    ...result,
+    records: result.records.slice(-count),
+  }
+}
