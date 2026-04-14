@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useDeferredValue, useState } from 'react'
+import { lazy, startTransition, Suspense, useDeferredValue, useEffect, useState } from 'react'
 import './App.css'
 import { AnalysisPanel } from './components/AnalysisPanel'
 import { CurrencyPairInput } from './components/CurrencyPairInput'
@@ -32,6 +32,17 @@ function App() {
   const [query, setQuery] = useState<Required<RateQuery>>(getInitialQuery)
   const ratesState = useRates(query)
   const deferredData = useDeferredValue(ratesState.data?.data ?? [])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      startTransition(() => {
+        setQuery(getInitialQuery())
+      })
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   return (
     <div className="app-shell">

@@ -33,6 +33,7 @@ export function CurrencyPairInput({
   loading,
   onSubmit,
 }: CurrencyPairInputProps) {
+  const supportedCodes = new Set(currencies.map((currency) => currency.code))
   const [base, setBase] = useState(initialBase)
   const [target, setTarget] = useState(initialTarget)
   const [pairText, setPairText] = useState(`${initialBase}/${initialTarget}`)
@@ -51,6 +52,14 @@ export function CurrencyPairInput({
       return
     }
 
+    if (
+      supportedCodes.size > 0 &&
+      (!supportedCodes.has(parsed.base) || !supportedCodes.has(parsed.target))
+    ) {
+      setMessage('目前僅支援 Frankfurter/ECB 幣別清單；TWD 也不在支援範圍內。')
+      return
+    }
+
     setBase(parsed.base)
     setTarget(parsed.target)
     setPairText(`${parsed.base}/${parsed.target}`)
@@ -61,6 +70,11 @@ export function CurrencyPairInput({
     event.preventDefault()
     if (base === target) {
       setMessage('base 與 target 不可相同。')
+      return
+    }
+
+    if (supportedCodes.size > 0 && (!supportedCodes.has(base) || !supportedCodes.has(target))) {
+      setMessage('請從支援的 Frankfurter/ECB 幣別清單中選擇查詢幣別。')
       return
     }
 
