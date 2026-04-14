@@ -6,7 +6,9 @@ interface AnalysisResult {
   warningCode?: WarningCode
 }
 
-const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini'
+const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434/v1'
+const DEFAULT_OLLAMA_MODEL = 'llama3.2:3b'
+const FALLBACK_API_KEY = 'ollama'
 
 function buildPrompt(records: RateRecord[], quality: DataQuality): string {
   const payload = records.map(({ date, rate, ma5, ma20 }) => ({
@@ -25,16 +27,35 @@ function buildPrompt(records: RateRecord[], quality: DataQuality): string {
   ].join('\n')
 }
 
-function getModel(): string {
-  return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL
+function getBaseUrl(): string {
+  return process.env.OLLAMA_BASE_URL?.trim() || DEFAULT_OLLAMA_BASE_URL
 }
 
-export async function generateAnalysis(
-  records: RateRecord[],
-  quality: DataQuality,
-  apiKey?: string,
-): Promise<AnalysisResult> {
-  if (!apiKey) {
+function getModel(): string {
+  return process.env.OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL
+}
+
+function isOllamaEnabled(): boolean {
+  return process.env.OLLAMA_ENABLED?.trim().toLowerCase() !== 'false'
+}
+
+function extractText(content: string | Array<{ type?: string; text?: string }> | null | undefined): string {
+  if (typeof content === 'string') {
+    return content.trim()
+  }
+
+  if (!Array.isArray(content)) {
+    return ''
+  }
+
+  return content
+    .map((part) => (part.type === 'text' ? part.text?.trim() ?? '' : ''))
+    .filter(Boolean)
+    .join('\n')
+}
+
+export async function generateAnalysis(records: RateRecord[], quality: DataQuality): Promise<AnalysisResult> {
+  if (!isOllamaEnabled()) {
     return { analysis: null, warningCode: 'AI_NOT_CONFIGURED' }
   }
 
@@ -43,13 +64,25 @@ export async function generateAnalysis(
   }
 
   try {
-    const client = new OpenAI({ apiKey })
-    const response = await client.responses.create({
+    const client = new OpenAI({
+      apiKey: process.env.OLLAMA_API_KEY?.trim() || FALLBACK_API_KEY,
+      baseURL: getBaseUrl(),
+    })
+    const response = await client.chat.completions.create({
       model: getModel(),
-      input: buildPrompt(records, quality),
+      messages: [
+        {
+          role: 'system',
+          content: '你是匯率資料解讀助手。只能描述已提供的數據事實，不得預測、不得提供投資或換匯建議。',
+        },
+        {
+          role: 'user',
+          content: buildPrompt(records, quality),
+        },
+      ],
     })
 
-    const text = (response.output_text ?? '').trim()
+    const text = extractText(response.choices[0]?.message?.content)
     return { analysis: text || null }
   } catch {
     return { analysis: null }

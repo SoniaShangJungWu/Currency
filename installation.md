@@ -9,9 +9,9 @@
 - Node.js 18 以上
 - npm 9 以上
 - 可連線外部網路，用於存取 Frankfurter API
-- 若要啟用 AI 分析：有效的 `OPENAI_API_KEY`
+- 若要啟用 AI 分析：本機已安裝並執行中的 Ollama
 
-> AI 分析為選配功能。若未設定 API Key，系統仍可正常使用匯率查詢、MA 與資料品質檢查，但前端會顯示「AI 未設定」。
+> AI 分析為選配功能。若未安裝或停用 Ollama，系統仍可正常使用匯率查詢、MA 與資料品質檢查。
 
 ---
 
@@ -60,10 +60,11 @@ cp backend/.env.example backend/.env
 
 ```env
 PORT=3001
-FRANKFURTER_BASE_URL=https://api.frankfurter.app
+FRANKFURTER_BASE_URL=https://api.frankfurter.dev/v2
 REQUEST_TIMEOUT_MS=10000
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5.4-mini
+OLLAMA_ENABLED=true
+OLLAMA_BASE_URL=http://127.0.0.1:11434/v1
+OLLAMA_MODEL=llama3.2:3b
 ```
 
 欄位說明：
@@ -71,8 +72,19 @@ OPENAI_MODEL=gpt-5.4-mini
 - `PORT`: backend 啟動埠號，預設 `3001`
 - `FRANKFURTER_BASE_URL`: 匯率資料來源
 - `REQUEST_TIMEOUT_MS`: 對上游 API 的 timeout 設定
-- `OPENAI_API_KEY`: 選填；若留空，系統仍可用，但 AI 面板會顯示 `AI 未設定`
-- `OPENAI_MODEL`: 選填；預設為 `gpt-5.4-mini`
+- `OLLAMA_ENABLED`: 選填；若設為 `false`，前端會顯示 `AI 未設定`
+- `OLLAMA_BASE_URL`: Ollama OpenAI-compatible endpoint，預設 `http://127.0.0.1:11434/v1`
+- `OLLAMA_MODEL`: 要使用的本機開源模型，預設 `llama3.2:3b`
+
+### 啟用 Ollama
+
+若你要使用 AI 分析，請先安裝並啟動 Ollama，然後下載預設模型：
+
+```bash
+ollama pull llama3.2:3b
+```
+
+若你偏好其他開源模型，也可以改成例如 `qwen`、`gemma` 等 Ollama 支援模型，並同步修改 `OLLAMA_MODEL`。
 
 ---
 
@@ -113,8 +125,9 @@ npm run dev
 1. 前端頁面可正常開啟。
 2. 能查詢如 `USD/JPY`、`EUR/GBP` 等支援幣別對。
 3. 畫面可顯示匯率折線、MA5、MA20 與資料品質卡。
-4. 若未設定 `OPENAI_API_KEY`，畫面應顯示 `AI 未設定`。
-5. 若查詢 `TWD` 或其他 Frankfurter/ECB 不支援幣別，畫面應顯示醒目錯誤提示。
+4. 若 `OLLAMA_ENABLED=false`，畫面應顯示 `AI 未設定`。
+5. 若 Ollama 尚未啟動或模型未下載完成，AI 面板應顯示服務暫時不可用，但匯率查詢仍可正常使用。
+6. 若查詢 `TWD` 或其他 Frankfurter/ECB 不支援幣別，畫面應顯示醒目錯誤提示。
 
 ---
 
@@ -124,7 +137,7 @@ npm run dev
 
 可能原因：
 
-- 尚未設定 `OPENAI_API_KEY`
+- 尚未啟動 Ollama，或尚未下載 `OLLAMA_MODEL`
 - 資料筆數不足，系統判定 `AI 分析依據不足`
 - AI 服務暫時不可用
 

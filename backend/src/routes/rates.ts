@@ -73,7 +73,7 @@ export async function registerRatesRoutes(app: FastifyInstance): Promise<void> {
 
     const preAiQuality = buildQuality(enriched, fetched.diagnostics, count, fetched.source)
     const extraWarningCodes: WarningCode[] = []
-    const aiResult = await generateAnalysis(enriched, preAiQuality, process.env.OPENAI_API_KEY)
+    const aiResult = await generateAnalysis(enriched, preAiQuality)
     if (aiResult.warningCode) {
       extraWarningCodes.push(aiResult.warningCode)
     }

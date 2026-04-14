@@ -21,7 +21,7 @@
 | 時間基準 | backend 一律用 UTC 計算查詢窗口與 `requestedAt` |
 | 快取策略 | `/api/currencies` 可回 stale cache 並明示；`/api/rates` 不做靜默 stale fallback |
 | MA 計算基礎 | 30 筆就地滾動計算；前 N-1 筆為 null；圖表斷點不連線 |
-| AI 分析 | OpenAI API `gpt-5.4-mini`；< 10 筆不生成；10-19 筆附免責聲明 |
+| AI 分析 | Ollama 本機開源模型；< 10 筆不生成；10-19 筆附免責聲明 |
 | AI 面板 | 所有使用者都要看到 AI 狀態；未設定時顯示「AI 未設定」 |
 | Backend | Node.js + Fastify + TypeScript |
 | Frontend | React + TypeScript + Vite + Recharts + Tailwind CSS |
@@ -55,7 +55,7 @@
        │
 ┌──────▼──────────────────────────────────────────────────┐
 │                   AI Analyzer [M4]                       │
-│  OpenAI API 呼叫 / Prompt 組裝 / 可信度門檻判斷          │
+│  Ollama 呼叫 / Prompt 組裝 / 可信度門檻判斷              │
 │  ⚠ P4 優先級：時間不足時首選放棄（見「優先順序」章節）   │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -67,7 +67,7 @@
 | M1 Data Fetcher | Frankfurter API | 需 mock HTTP |
 | M2 MA Calculator | 無 | ✅ 純函數 |
 | M3 Quality Inspector | 無 | ✅ 純函數 |
-| M4 AI Analyzer | OpenAI API | 需 mock SDK |
+| M4 AI Analyzer | Ollama（OpenAI-compatible） | 需 mock SDK |
 | M5 API Server | 串接 M1-M4 | 需 mock 各模組 |
 | M6 Frontend UI | M5 API | 需 mock API |
 
@@ -121,7 +121,7 @@
 
 ### A10. AI 未設定提示
 - 所有使用者都必須看得到 AI 狀態
-- 若 backend 未設定 `OPENAI_API_KEY`，前端固定顯示「AI 未設定」
+- 若 backend 將 `OLLAMA_ENABLED=false`，前端固定顯示「AI 未設定」
 - 若 AI 已設定但資料不足，再顯示「AI 分析依據不足」
 
 ### A11. 交付文件
@@ -232,7 +232,7 @@
 
 **P4 放棄理由完整說明**：
 - AI 分析是加分項，核心功能是圖表與 MA 計算
-- OpenAI API 需有效 API Key，考試/Demo 環境存在不可預期的外部依賴
+- 若使用本機 Ollama，需先確認服務已啟動且模型已下載
 - 規格對 AI 輸出限制極嚴（不可預測、不可建議、需引用具體數字），實作不完整比省略更危險
 - 省略並文件說明理由，比輸出可能誤導的分析更符合規格精神
 
@@ -467,7 +467,7 @@ Currency/
 | 回傳日期亂序 | 極低 | 中 | Q4-策略3：強制排序後繼續，告知使用者 |
 | 欄位缺失 / 為空 | 低 | 中 | Q4-策略4：逐筆驗證，10% 門檻中止 |
 | TWD 需求被提出 | 高 | 中 | A12：文件說明 + 支援幣別清單 |
-| OpenAI API Key 無效 | 中 | 低 | M4 降級為 null + 顯示「AI 未設定」 |
+| Ollama 未啟動或模型不存在 | 中 | 低 | M4 降級為 null + 顯示「AI 服務暫時不可用」 |
 | ECB 假日 vs 台灣假日認知差異 | 中 | 低 | A1：UI 標示 ECB 來源，使用者自行判斷 |
 
 ---

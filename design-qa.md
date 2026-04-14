@@ -94,12 +94,13 @@ Frankfurter/ECB 不含 TWD，如果只回一般錯誤，使用者很容易以為
 - 錯誤文案需直接指出「Frankfurter/ECB 不支援此幣別」
 
 ### 12. AI 未設定時的前端行為
-若只靠 `analysis === null`，無法區分「資料不足」與「AI 根本未設定」。
+若只靠 `analysis === null`，無法區分「資料不足」與「AI 根本未設定 / 已停用」。
 
 **本系統定義**：
 - 所有人都必須看得到 `AI 未設定` 提示
 - 建議 backend 以非致命狀態碼 `AI_NOT_CONFIGURED` 傳遞給 frontend
 - 若 AI 已設定但資料不足，再顯示 `AI_BASIS_INSUFFICIENT`
+- 若 Ollama 服務未啟動或模型未下載，`analysis` 可為 `null`，frontend 顯示「AI 服務暫時不可用」
 
 ---
 

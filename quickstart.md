@@ -3,7 +3,7 @@
 ## 前置需求
 - Node.js >= 18
 - npm >= 9
-- OpenAI API Key（`OPENAI_API_KEY`，選填）
+- Ollama（本機開源模型服務，選填）
 
 > 如需完整逐步安裝教學，請參考 `installation.md`。
 
@@ -26,13 +26,20 @@ cd frontend && npm install && cd ..
 # backend/.env
 cp backend/.env.example backend/.env
 # 選填：
-# OPENAI_API_KEY=sk-proj-...
-# OPENAI_MODEL=gpt-5.4-mini
+# OLLAMA_ENABLED=true
+# OLLAMA_BASE_URL=http://127.0.0.1:11434/v1
+# OLLAMA_MODEL=llama3.2:3b
 # PORT=3001
-# FRANKFURTER_BASE_URL=https://api.frankfurter.app
+# FRANKFURTER_BASE_URL=https://api.frankfurter.dev/v2
 ```
 
 Frontend 無需額外環境變數（透過 Vite proxy 連 backend）。
+
+若要啟用 AI 分析，先準備本機模型：
+
+```bash
+ollama pull llama3.2:3b
+```
 
 ## 3. 啟動
 
@@ -57,13 +64,13 @@ cd frontend && npm run build  # dist/ 可靜態伺服
 
 ## 4. 使用方式
 
-1. 在搜尋框輸入基底貨幣（e.g. `USD`）與目標貨幣（e.g. `JPY`）
+1. 在下拉選單選擇基底貨幣與目標貨幣
 2. 點擊「查詢」按鈕
 3. 系統顯示：
    - 最近 30 筆有效交易日匯率
    - MA5 / MA20 曲線圖
    - 資料品質卡（筆數、缺漏、可信度）
-   - AI 分析（繁體中文）或 `AI 未設定` / `AI 分析依據不足` 提示
+   - AI 分析（繁體中文）或 `AI 未設定` / `AI 服務暫時不可用` / `AI 分析依據不足` 提示
 
 ## 5. 支援幣別
 

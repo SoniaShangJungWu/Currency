@@ -1,8 +1,31 @@
 import axios from 'axios'
 import type { ApiErrorResponse } from '../types'
 
+function resolveApiBaseUrl(): string {
+  const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (configuredBaseUrl) {
+    return configuredBaseUrl
+  }
+
+  if (typeof window === 'undefined') {
+    return '/api'
+  }
+
+  const { protocol, hostname, port } = window.location
+  if (
+    protocol === 'file:' ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '0.0.0.0'
+  ) {
+    return port === '3001' ? '/api' : 'http://localhost:3001/api'
+  }
+
+  return '/api'
+}
+
 export const apiClient = axios.create({
-  baseURL: '/api',
+  baseURL: resolveApiBaseUrl(),
   timeout: 10_000,
 })
 
